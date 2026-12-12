@@ -1,4 +1,5 @@
 import './index.js';
+import './modules/officeNoiseCompactLoader.js';
 import { initHeaderV2 } from './modules/headerV2.js';
 
 // The legacy bundle registers/initializes first, then v2 enhances its interactions.

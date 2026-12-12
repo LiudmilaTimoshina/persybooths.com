@@ -36,3 +36,7 @@ gsap/DrawSVGPlugin.js:
    * @author: Jack Doyle, jack@greensock.com
   *)
 */
+
+;(() => {
+function c(n=document){let o=n.defaultView,l=n.documentElement.lang.toLowerCase();if(!["en","en-us"].includes(l)||/^\/(?:de|fr|nl|gb)(?:\/|$)/i.test(o.location.pathname))return;let i=[...n.querySelectorAll('[data-persy-compact="office-noise"]')];if(!i.length)return;let r=new o.AbortController,s,a;function t(){a||(s?.disconnect(),r.abort(),a=import(new URL("./chunks/office-noise-compact.js",import.meta.url).href).then(e=>e.startCompactNoise(n)).catch(e=>console.error("[Persy Office Noise compact]",e)))}for(let e of i)e.addEventListener("focusin",t,{signal:r.signal}),e.addEventListener("pointerover",t,{passive:!0,signal:r.signal}),e.addEventListener("pointerdown",t,{passive:!0,signal:r.signal});if(!o.IntersectionObserver){t();return}s=new o.IntersectionObserver(e=>{e.some(f=>f.isIntersecting)&&t()},{rootMargin:"400px 0px"});for(let e of i)s.observe(e)}typeof document<"u"&&(document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>c(),{once:!0}):c());
+})();

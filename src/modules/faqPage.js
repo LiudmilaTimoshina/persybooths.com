@@ -2,9 +2,12 @@
 export function syncFaqPage() {
   const uk = location.hostname === 'persybooths-uk.webflow.io';
   if (!uk && location.hostname !== 'persybooths-com-a171e119102a6875fb6aff4.webflow.io') return;
-  const route = /^\/(?:(de|fr|nl)\/)?(faq|knowledge-base)\/?$/.exec(location.pathname);
-  if (!route || (uk && route[1])) return;
-  const scope = route[2] === 'faq' ? '.section_faq-list' : '.section_knowledge-faq';
+  const route = /^\/(?:(de|fr|nl)\/)?(faq|knowledge-base|products\/persy-(?:one|two|work|four))\/?$/.exec(location.pathname);
+  if (!route) return;
+  const product = route[2].startsWith('products/');
+  if (uk && (route[1] || product)) return;
+  const scope = product ? '.section_product-faq2' :
+    route[2] === 'faq' ? '.section_faq-list' : '.section_knowledge-faq';
   const triggers = document.querySelectorAll(scope + ' [data-accordion="trigger"]');
   if (!triggers.length) return;
 
@@ -26,24 +29,34 @@ export function syncFaqPage() {
     mainEntity.push({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}});
   }
   if (!mainEntity.length) return;
-  // Preserve the UK graph, IDs and all unrelated scripts. Abort on ambiguous ownership.
+  // Keep localized graphs and their IDs. English product pages embed a legacy FAQ.
   let target;
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
     if (!script.textContent.includes('FAQPage')) continue;
     let data;
     try { data = JSON.parse(script.textContent); } catch { return; }
-    for (const entity of [data?.['@graph'] || data].flat()) {
+    const nested = product && data?.['@type'] === 'Product' && data.faqPage?.['@type'] === 'FAQPage';
+    const entities = nested ? [data.faqPage] : [data?.['@graph'] || data].flat();
+    for (const entity of entities) {
       if (entity?.['@type'] !== 'FAQPage') continue;
       if (target) return;
-      target = {script, data, entity};
+      target = {script, data, entity, nested};
     }
     if (!target) return;
+  }
+  const encode = data => JSON.stringify(data).replace(/</g,'\\u003c');
+  if (target?.nested) {
+    // Promote FAQPage to its own JSON-LD script without changing Product or offers.
+    const {faqPage, ...details} = target.data;
+    const standalone = {'@context':details['@context'], ...faqPage};
+    target.script.textContent = encode(details);
+    target = {data:standalone, entity:standalone};
   }
   const script = target?.script || document.createElement('script');
   const entity = target?.entity || {'@context':'https://schema.org','@type':'FAQPage'};
   entity.mainEntity = mainEntity;
   script.type = 'application/ld+json';
-  script.textContent = JSON.stringify(target?.data || entity).replace(/</g,'\\u003c');
+  script.textContent = encode(target?.data || entity);
   script.id ||= 'pb-static-faq-jsonld';
-  if (!target) document.head.append(script);
+  if (!target?.script) document.head.append(script);
 }

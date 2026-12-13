@@ -1,3 +1,4 @@
+import { syncFaqPage } from './modules/faqPage.js';
 // Importing custom css
 import "./custom-styles.css";
 import { gsap } from "gsap";
@@ -666,6 +667,7 @@ function initSite() {
 	rotatingText();
 	productFeaturesSlider();
 	accordionAnimation();
+	syncFaqPage();
 	productMobilitySlider();
 	productStickyNav();
 	popupAnimation();

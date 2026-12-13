@@ -48,6 +48,7 @@ import {
 	imageParallaxAnimation,
 } from "./modules/animations.js";
 import { accordionAnimation } from "./modules/accordion.js";
+import { isArticleFaq } from "./modules/articleFaq.js";
 import { smoothScroll, nestedLenisScroll, toggleScroll } from "./modules/smoothScroll.js";
 //import { overlayScrollbar } from "./modules/scrollbar.js";
 import { displayCurrentYear, getCartCount } from "./modules/utils.js";
@@ -321,7 +322,8 @@ function mobileMenuAnimation() {
 	const menuTrigger = document.querySelector('[data-mobile-menu="trigger"]');
 	const menuWrap = mobileMenu.querySelector('[data-mobile-menu="wrap"]');
 	const menuOverlay = mobileMenu.querySelector('[data-mobile-menu="overlay"]');
-	const accordionButtons = document.querySelectorAll('[data-accordion="accordion-item"]');
+	const accordionButtons = [...document.querySelectorAll('[data-accordion="accordion-item"]')]
+		.filter(item => !isArticleFaq(item));
 
 	let mm = gsap.matchMedia();
 

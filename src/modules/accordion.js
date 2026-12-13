@@ -1,12 +1,19 @@
 import { gsap } from "gsap";
+import { initArticleFaq, isArticleFaq } from "./articleFaq.js";
+import { pilotList, prepareQuestion } from "./staticFaq.js";
 
 export function accordionAnimation() {
+	initArticleFaq();
 	const accordionInstances = document.querySelectorAll('[data-accordion="instance"]');
 	if (!accordionInstances.length) return;
 
 	accordionInstances.forEach((instance) => {
+		if (isArticleFaq(instance)) return;
+		const pilot = pilotList(instance);
+		if (pilot && instance.hasAttribute("data-pb-faq-ready")) return;
 		const accordionItems = instance.querySelectorAll('[data-accordion="accordion-item"]');
 		if (!accordionItems.length) return;
+		if (pilot) instance.setAttribute("data-pb-faq-ready", "");
 
 		// Instance config
 		const animationDuration = parseInt(instance.getAttribute("data-accordion-duration")) || 400;
@@ -30,6 +37,7 @@ export function accordionAnimation() {
 			const { accordion, accordionTl, progressTl } = accordionsData[index];
 
 			accordion.classList.add("is-open");
+			accordionsData[index].sync?.(true);
 			accordionTl.play();
 
 			if (isAutoplay && progressTl && !isHovered) {
@@ -57,6 +65,7 @@ export function accordionAnimation() {
 		function closeAccordion(index) {
 			const { accordion, accordionTl, progressTl } = accordionsData[index];
 			accordion.classList.remove("is-open");
+			accordionsData[index].sync?.(false);
 			accordionTl.reverse();
 
 			if (isAutoplay && progressTl) {
@@ -144,8 +153,10 @@ export function accordionAnimation() {
 		}
 
 		accordionItems.forEach((accordion, index) => {
-			const accordionTrigger = accordion.querySelector('[data-accordion="trigger"]');
+			let accordionTrigger = accordion.querySelector('[data-accordion="trigger"]');
 			const accordionExpandWrap = accordion.querySelector('[data-accordion="expand-wrap"]');
+			const question = pilot && prepareQuestion(accordionTrigger, accordionExpandWrap);
+			if (question) accordionTrigger = question.trigger;
 			const accordionProgressBar = accordion.querySelector('[data-accordion="autoplay-progress"]');
 
 			// Open/Close timeline
@@ -189,11 +200,13 @@ export function accordionAnimation() {
 
 			accordionsData.push({
 				accordion,
+				sync: question?.sync,
 				accordionTl,
 				progressTl,
 			});
 
 			accordionTrigger.addEventListener("click", (e) => {
+				if (question && (e.defaultPrevented || accordionExpandWrap.contains(e.target))) return;
 				e.preventDefault();
 
 				// Reset autoplay when manually opening accordion item

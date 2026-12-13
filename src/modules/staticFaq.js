@@ -29,9 +29,9 @@ export function pilotList(list) {
       if (!trigger.matches('div,a[href="#"]') || !panel || !h || panel.contains(h) ||
           h.querySelector('a,button') || (!catalog && trigger.matches('[role="button"],[aria-controls]'))) return false;
     }
-    // COM Leasing groups two complete questions in its first item.
+    // COM Leasing and FAQ each group two complete questions in one item.
     if (triggers.length > 1) {
-      if (!list.matches('.leasing-faq_list') || triggers.length !== item.children.length ||
+      if (!list.matches('.leasing-faq_list,.faq-list_questions-col') || triggers.length !== item.children.length ||
           triggers.some(t => t.parentElement !== item)) return false;
       splits.push([item, triggers.slice(1)]);
     }

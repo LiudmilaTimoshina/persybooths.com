@@ -1,11 +1,25 @@
-// Static FAQ pilot only. CMS articles own their separate JSON-LD lifecycle.
+// Match both the route and its FAQ section. Article and CMS templates own their schema.
 export function syncFaqPage() {
   const uk = location.hostname === 'persybooths-uk.webflow.io';
   if (!uk && location.hostname !== 'persybooths-com-a171e119102a6875fb6aff4.webflow.io') return;
-  const route = /^\/(?:(de|fr|nl)\/)?(faq|knowledge-base)\/?$/.exec(location.pathname);
-  if (!route || (uk && route[1])) return;
-  const scope = route[2] === 'faq' ? '.section_faq-list' : '.section_knowledge-faq';
-  const triggers = document.querySelectorAll(scope + ' [data-accordion="trigger"]');
+  const path = location.pathname.replace(/\/$/, '').replace(uk ? /^\// : /^\/(?:(?:de|fr|nl)\/)?/, '');
+  const product = /^products\/persy-(one|two|work|four)$/.test(path);
+  let scope;
+  if (product) scope = '.section_product-faq2';
+  else if (uk && path === 'products') scope = '.section_products-faq';
+  else if (path === 'faq') scope = '.section_faq-list';
+  else if (path === 'knowledge-base') scope = '.section_knowledge-faq';
+  else if (path === 'leasing-about') scope = '.section_leasing-faq';
+  else if (path === 'renting') scope = '.section_renting-faq';
+  else if (/^best-(framery|room)-alternative$/.test(path)) scope = '.section_comparison-faq';
+  else if (/^competitors\/[\w-]+$/.test(path)) scope = '.section_mutelabs-faq,.section_meavo-faq,.section_bureau-faq,.section_uk-faq';
+  else if (/^(locations|cities)\/[\w-]+$/.test(path)) scope = '.section_uk-faq';
+  else if (/^(organization\/[\w-]+|(study|library|classroom)-pods)$/.test(path)) scope = '.section_roles-faq';
+  else if (/^tools\/(office-noise|booth-roi|office-pod-size)-calculator$/.test(path)) scope = '.section_office-noise-faq,.section_calc-faq';
+  else return;
+  const sections = document.querySelectorAll(scope);
+  if (sections.length !== 1 || document.getElementById('faq-schema-jsonld')) return;
+  const triggers = sections[0].querySelectorAll('[data-accordion="trigger"],details > summary');
   if (!triggers.length) return;
 
   // Read detached copies so collapsed answers still count and the live DOM stays intact.
@@ -17,33 +31,49 @@ export function syncFaqPage() {
   }
   const mainEntity = [];
   for (const trigger of triggers) {
-    const button = trigger.querySelector('h3 [data-pb-faq-button]');
-    const panel = button && document.getElementById(button.getAttribute('aria-controls'));
-    if (!panel || !trigger.closest('[data-accordion="accordion-item"]')?.contains(panel)) return;
-    if (trigger.closest('.hide,.w-condition-invisible,[hidden]')) continue;
-    const name = read(button), text = read(panel);
+    if (trigger.closest('.hide,.w-condition-invisible,[hidden],.hide-all')) continue;
+    // Read native disclosures and legacy accordions without taking over their controls.
+    const heading = trigger.querySelector('h3');
+    const item = trigger.closest('[data-accordion="accordion-item"],details');
+    if (!item || !heading) return;
+    const button = heading.querySelector('[data-pb-faq-button]');
+    const panel = trigger.matches('summary') ? trigger.nextElementSibling :
+      button ? document.getElementById(button.getAttribute('aria-controls')) :
+      trigger.querySelector('[data-accordion="expand-wrap"]') || item.querySelector('[data-accordion="expand-wrap"]');
+    if (!panel || !item.contains(panel) || panel.contains(heading)) return;
+    const name = read(heading), text = read(panel);
     if (!name || !text) return;
     mainEntity.push({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}});
   }
   if (!mainEntity.length) return;
-  // Preserve the UK graph, IDs and all unrelated scripts. Abort on ambiguous ownership.
+  // Keep localized graphs and their IDs. English product pages embed a legacy FAQ.
   let target;
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
     if (!script.textContent.includes('FAQPage')) continue;
     let data;
     try { data = JSON.parse(script.textContent); } catch { return; }
-    for (const entity of [data?.['@graph'] || data].flat()) {
+    const nested = product && data?.['@type'] === 'Product' && data.faqPage?.['@type'] === 'FAQPage';
+    const entities = nested ? [data.faqPage] : [data?.['@graph'] || data].flat();
+    for (const entity of entities) {
       if (entity?.['@type'] !== 'FAQPage') continue;
       if (target) return;
-      target = {script, data, entity};
+      target = {script, data, entity, nested};
     }
     if (!target) return;
+  }
+  const encode = data => JSON.stringify(data).replace(/</g,'\\u003c');
+  if (target?.nested) {
+    // Promote FAQPage to its own JSON-LD script without changing Product or offers.
+    const {faqPage, ...details} = target.data;
+    const standalone = {'@context':details['@context'], ...faqPage};
+    target.script.textContent = encode(details);
+    target = {data:standalone, entity:standalone};
   }
   const script = target?.script || document.createElement('script');
   const entity = target?.entity || {'@context':'https://schema.org','@type':'FAQPage'};
   entity.mainEntity = mainEntity;
   script.type = 'application/ld+json';
-  script.textContent = JSON.stringify(target?.data || entity).replace(/</g,'\\u003c');
+  script.textContent = encode(target?.data || entity);
   script.id ||= 'pb-static-faq-jsonld';
-  if (!target) document.head.append(script);
+  if (!target?.script) document.head.append(script);
 }
